@@ -5,7 +5,7 @@ import { slashCommandFlags } from "../lib/handler/slashCommand.js";
 import { CustomClient } from "../core/customClient.js";
 import { I18nInstance } from "../core/i18n.js";
 import { hypesquadTokens, HOUSES, buildHypesquadContainer } from "../slashCommands/hypesquad/hypesquad.js";
-import axios from "axios";
+import { customAxiosWithProxy } from "../utils/quest/axiosInstance.js";
 
 export default class HypesquadButton extends buttonCommand {
     public name: string = "hypesquad";
@@ -51,13 +51,10 @@ export default class HypesquadButton extends buttonCommand {
                 components: [buildHypesquadContainer(client, house.id).toJSON()],
             });
 
-            // Activate via Discord API
+            // Activate via Discord API (uses proper Discord headers)
             try {
-                await axios.put(
-                    "https://discord.com/api/v9/hypesquad/online",
-                    { house_id: house.houseId },
-                    { headers: { Authorization: token } }
-                );
+                const api = customAxiosWithProxy(token);
+                await api.put("/hypesquad/online", { house_id: house.houseId });
                 hypesquadTokens.delete(interaction.user.id);
 
             } catch (apiErr: any) {
