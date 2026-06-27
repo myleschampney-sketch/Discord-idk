@@ -1,17 +1,11 @@
-import { ButtonInteraction, EmbedBuilder } from "discord.js";
+import { ButtonInteraction, EmbedBuilder, MessageFlags } from "discord.js";
 import { buttonCommand } from "../lib/handler/buttons.js";
 import { permissionList } from "../lib/handler/messageCommand.js";
 import { slashCommandFlags } from "../lib/handler/slashCommand.js";
 import { CustomClient } from "../core/customClient.js";
 import { I18nInstance } from "../core/i18n.js";
-import { hypesquadTokens } from "../slashCommands/hypesquad/hypesquad.js";
+import { hypesquadTokens, HOUSES, buildHypesquadContainer } from "../slashCommands/hypesquad/hypesquad.js";
 import axios from "axios";
-
-const HOUSE_NAMES: Record<string, { id: number; label: string }> = {
-    hypesquad_bravery:    { id: 1, label: "HypeSquad Bravery" },
-    hypesquad_brilliance: { id: 2, label: "HypeSquad Brilliance" },
-    hypesquad_balance:    { id: 3, label: "HypeSquad Balance" },
-};
 
 export default class HypesquadButton extends buttonCommand {
     public name: string = "hypesquad";
@@ -23,13 +17,12 @@ export default class HypesquadButton extends buttonCommand {
     public bot_permissions: permissionList[] = [];
     public flags: slashCommandFlags[] = ["noReply"];
 
-    // Match any button whose customId starts with "hypesquad_"
     public filter = (interaction: ButtonInteraction) =>
         interaction.customId.startsWith("hypesquad_");
 
     public async execute({
         interaction,
-        i18n,
+        client,
     }: {
         interaction: ButtonInteraction;
         client: CustomClient;
@@ -37,7 +30,7 @@ export default class HypesquadButton extends buttonCommand {
         lang: string;
     }): Promise<any> {
 
-        const house = HOUSE_NAMES[interaction.customId];
+        const house = HOUSES.find(h => h.id === interaction.customId);
         if (!house) return interaction.reply({ content: "❌ Unknown house.", ephemeral: true });
 
         const token = hypesquadTokens.get(interaction.user.id);
@@ -48,24 +41,24 @@ export default class HypesquadButton extends buttonCommand {
             });
         }
 
-        await interaction.deferReply({ ephemeral: true });
+        // Defer the update so we can do async work
+        await interaction.deferUpdate();
 
         try {
             await axios.put(
                 "https://discord.com/api/v9/hypesquad/online",
-                { house_id: house.id },
+                { house_id: house.houseId },
                 { headers: { Authorization: token } }
             );
 
             hypesquadTokens.delete(interaction.user.id);
 
-            return interaction.editReply({
-                embeds: [
-                    new EmbedBuilder()
-                        .setDescription(`✅ Successfully activated **${house.label}**!`)
-                        .setColor("Green"),
-                ],
+            // Update the message — activated button becomes red "Inactive"
+            await interaction.editReply({
+                components: [buildHypesquadContainer(client, house.id)],
+                flags: MessageFlags.IsComponentsV2,
             });
+
         } catch (err: any) {
             const status = err?.response?.status;
             const msg = status === 401
@@ -74,8 +67,9 @@ export default class HypesquadButton extends buttonCommand {
                 ? "❌ You are being rate limited. Please try again later."
                 : "❌ Failed to activate HypeSquad. Please try again.";
 
-            return interaction.editReply({
+            await interaction.followUp({
                 embeds: [new EmbedBuilder().setDescription(msg).setColor("DarkRed")],
+                ephemeral: true,
             });
         }
     }
