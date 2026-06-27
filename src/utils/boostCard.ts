@@ -171,16 +171,51 @@ export async function generateBoostCard(username: string, avatarUrl: string, boo
     dashedCircle(ctx, AX, AY, AR + 13, rgba(curGlow, 0.6), 6, 4, 1.5);
     drawCornerFrame(ctx, AX, AY, AR + 13, FRAME_COLOR, 15, 2, 2);
 
-    // username
-    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#e8d8f0";
-    ctx.font = "bold 18px sans-serif";
-    ctx.fillText(username.toUpperCase(), AX, AY + AR + 28);
+    // ── username ─────────────────────────────────────────────────────────
+    const NAME_Y   = AY + AR + 26;
+    const NAME_H   = 28;
+    const NAME_PAD = 20;
+
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    const nameText  = username.toUpperCase();
+    const textWidth = ctx.measureText(nameText).width;
+    const pillW     = textWidth + NAME_PAD * 2;
+    const pillX     = AX - pillW / 2;
+    const pillY     = NAME_Y - NAME_H / 2;
+    const pillR     = NAME_H / 2;
+
+    // pill background
+    ctx.fillStyle = rgba(curColor, 0.12);
+    ctx.beginPath();
+    ctx.moveTo(pillX + pillR, pillY);
+    ctx.lineTo(pillX + pillW - pillR, pillY);
+    ctx.arcTo(pillX + pillW, pillY, pillX + pillW, pillY + pillR, pillR);
+    ctx.lineTo(pillX + pillW, pillY + NAME_H - pillR);
+    ctx.arcTo(pillX + pillW, pillY + NAME_H, pillX + pillW - pillR, pillY + NAME_H, pillR);
+    ctx.lineTo(pillX + pillR, pillY + NAME_H);
+    ctx.arcTo(pillX, pillY + NAME_H, pillX, pillY + NAME_H - pillR, pillR);
+    ctx.lineTo(pillX, pillY + pillR);
+    ctx.arcTo(pillX, pillY, pillX + pillR, pillY, pillR);
+    ctx.closePath();
+    ctx.fill();
+
+    // pill border
+    ctx.strokeStyle = rgba(curColor, 0.35);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // username text
+    ctx.fillStyle = "#e8d8f8";
+    ctx.fillText(nameText, AX, NAME_Y);
 
     // boost start date below username
     ctx.font = "12px sans-serif";
+    ctx.textBaseline = "middle";
     ctx.fillStyle = rgba(curColor, 0.75);
-    ctx.fillText(`Boosting since: ${moment(boostDate).format("MMMM D, YYYY")}`, AX, AY + AR + 48);
+    ctx.fillText(`Boosting since: ${moment(boostDate).format("MMMM D, YYYY")}`, AX, NAME_Y + NAME_H / 2 + 16);
 
     // progress bar
     const BAR_Y  = 275;
