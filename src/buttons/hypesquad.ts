@@ -10,7 +10,7 @@ import axios from "axios";
 export default class HypesquadButton extends buttonCommand {
     public name: string = "hypesquad";
     public description: string = "Activate HypeSquad house";
-    public cooldown: number | string = "5s";
+    public cooldown: number | string = 0;
     public allowedServers?: string[] = [];
     public allowedUsers?: string[] = [];
     public allowedChannels?: string[] = [];
@@ -31,46 +31,54 @@ export default class HypesquadButton extends buttonCommand {
     }): Promise<any> {
 
         const house = HOUSES.find(h => h.id === interaction.customId);
-        if (!house) return interaction.reply({ content: "❌ Unknown house.", ephemeral: true });
+        if (!house) {
+            return interaction.reply({ content: "❌ Unknown house.", ephemeral: true });
+        }
 
         const token = hypesquadTokens.get(interaction.user.id);
         if (!token) {
             return interaction.reply({
-                embeds: [new EmbedBuilder().setDescription("❌ Session expired. Please run `/hypesquad` again.").setColor("DarkRed")],
+                embeds: [new EmbedBuilder()
+                    .setDescription("❌ Session expired. Please run `/hypesquad` again.")
+                    .setColor("DarkRed")],
                 ephemeral: true,
             });
         }
 
-        // Defer the update so we can do async work
-        await interaction.deferUpdate();
+        // Update message immediately — button becomes "Inactive" (red)
+        await interaction.update({
+            components: [buildHypesquadContainer(client, house.id)],
+            flags: MessageFlags.IsComponentsV2,
+        });
 
+        // Now call Discord API to activate the house
         try {
             await axios.put(
                 "https://discord.com/api/v9/hypesquad/online",
                 { house_id: house.houseId },
                 { headers: { Authorization: token } }
             );
-
             hypesquadTokens.delete(interaction.user.id);
-
-            // Update the message — activated button becomes red "Inactive"
-            await interaction.editReply({
-                components: [buildHypesquadContainer(client, house.id)],
-                flags: MessageFlags.IsComponentsV2,
-            });
 
         } catch (err: any) {
             const status = err?.response?.status;
             const msg = status === 401
                 ? "❌ Token is invalid or expired."
                 : status === 429
-                ? "❌ You are being rate limited. Please try again later."
+                ? "❌ You are being rate limited. Try again later."
                 : "❌ Failed to activate HypeSquad. Please try again.";
 
-            await interaction.followUp({
-                embeds: [new EmbedBuilder().setDescription(msg).setColor("DarkRed")],
-                ephemeral: true,
-            });
+            // Revert message + send error
+            await Promise.all([
+                interaction.editReply({
+                    components: [buildHypesquadContainer(client, null)],
+                    flags: MessageFlags.IsComponentsV2,
+                }),
+                interaction.followUp({
+                    embeds: [new EmbedBuilder().setDescription(msg).setColor("DarkRed")],
+                    ephemeral: true,
+                }),
+            ]);
         }
     }
 }
